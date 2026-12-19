@@ -27,9 +27,26 @@ local options = {
   { "Cells",   VALUE,  0, 0, 12 },  -- Nb cellules LiPo (0 = auto-detection 2S..12S)
 }
 
--- Cache global des programmes charges une seule fois
+-- Cache global des programmes et du moteur Aresti charges une seule fois
 local SCHEDULES = nil
+local ARESTI = nil
 local LOAD_ERROR = nil
+
+local function loadAresti()
+  if ARESTI ~= nil then
+    return ARESTI
+  end
+  local path = WIDGET_DIR .. "aresti.lua"
+  local loader = loadScript and loadScript(path) or loadfile(path)
+  if type(loader) == "function" then
+    local ok, res = pcall(loader)
+    if ok and type(res) == "table" and type(res.draw) == "function" then
+      ARESTI = res
+      return ARESTI
+    end
+  end
+  return nil
+end
 
 local function loadSchedules()
   if SCHEDULES ~= nil then
@@ -715,15 +732,18 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
   local ch = hasButtons and 122 or math.min(138, math.max(98, math.floor(availH * 0.54)))
   drawCard(x0 + 6, cy, w - 12, ch, pal.card, pal.border)
 
-  -- Badge numero de figure a gauche (54x60 : 04 en MIDSIZE BOLD, K=x en SMLSIZE)
+  -- Badge numero de figure a gauche (52x58 : 04 en MIDSIZE BOLD, K=x en SMLSIZE)
+  local diagW = (w >= 400) and math.min(136, math.floor(w * 0.29)) or 0
+  local leftMaxX = (diagW > 0) and (x0 + w - 18 - diagW) or (x0 + w - 12)
+
   local numBg = (curM.k >= 5) and pal.amberDark or pal.accentDark
   local numBd = (curM.k >= 5) and pal.amber or pal.accent
-  drawCard(x0 + 12, cy + 8, 54, 60, numBg, numBd)
-  lcd.drawText(x0 + 39, cy + 10, string.format("%02d", curM.n), pal.white + MIDSIZE + boldF + CENTER)
-  lcd.drawText(x0 + 39, cy + 46, "K=" .. tostring(curM.k), pal.amber + SMLSIZE + CENTER)
+  drawCard(x0 + 12, cy + 7, 52, 58, numBg, numBd)
+  lcd.drawText(x0 + 38, cy + 9, string.format("%02d", curM.n), pal.white + MIDSIZE + boldF + CENTER)
+  lcd.drawText(x0 + 38, cy + 45, "K=" .. tostring(curM.k), pal.amber + SMLSIZE + CENTER)
 
   -- Ligne meta : Position (CENTRE / BOUT), Sortie (Ventre / Dos), Total K
-  local bx = x0 + 74
+  local bx = x0 + 70
   local posColor = (curM.pos == "CENTRE") and pal.accent or pal.muted
   lcd.drawText(bx, cy + 7, curM.pos, posColor + SMLSIZE)
 
@@ -731,30 +751,44 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
   local exitBg = isDos and pal.amberDark or pal.cardAlt
   local exitBd = isDos and pal.amber or pal.border
   local exitTx = isDos and pal.amber or pal.green
-  drawCard(bx + 62, cy + 5, 96, 19, exitBg, exitBd)
-  lcd.drawText(bx + 110, cy + 7, "Sortie: " .. curM.exit, exitTx + SMLSIZE + CENTER)
+  drawCard(bx + 58, cy + 5, 92, 19, exitBg, exitBd)
+  lcd.drawText(bx + 104, cy + 7, "Sortie: " .. curM.exit, exitTx + SMLSIZE + CENTER)
 
-  lcd.drawText(x0 + w - 12, cy + 7, "Tot K=" .. tostring(sched.totalK), pal.dim + SMLSIZE + RIGHT)
+  if (leftMaxX - (bx + 154)) >= 48 then
+    lcd.drawText(leftMaxX, cy + 7, "K=" .. tostring(sched.totalK), pal.dim + SMLSIZE + RIGHT)
+  end
 
-  -- Nom de la figure en police normale BOLD (tres lisible, zero chevauchement)
-  local titleMaxW = w - 88
+  -- Nom de la figure en police normale BOLD (zone gauche, 2 lignes max)
+  local titleMaxW = leftMaxX - bx
   local titleLines = wrapText(curM.name, titleMaxW, boldF, 2)
-  lcd.drawText(bx, cy + 28, titleLines[1] or "", pal.white + boldF)
+  lcd.drawText(bx, cy + 27, titleLines[1] or "", pal.white + boldF)
   if #titleLines >= 2 then
-    lcd.drawText(bx, cy + 49, titleLines[2], pal.white + boldF)
-    if ch >= 116 then
-      lcd.drawText(bx, cy + 72, truncateText(curM.desc, titleMaxW, SMLSIZE), pal.muted + SMLSIZE)
-    end
-  else
-    local descMaxLines = (ch >= 116) and 2 or 1
-    local descLines = wrapText(curM.desc, titleMaxW, SMLSIZE, descMaxLines)
+    lcd.drawText(bx, cy + 47, titleLines[2], pal.white + boldF)
+  end
+
+  -- Description detaillee sous le badge numero (toute la largeur gauche)
+  local descY = cy + 70
+  local descMaxW = leftMaxX - (x0 + 12)
+  local ny = cy + ch - 24
+  if descY + 16 <= ny then
+    local maxDescLines = (descY + 34 <= ny) and 2 or 1
+    local descLines = wrapText(curM.desc, descMaxW, SMLSIZE, maxDescLines)
     for i = 1, #descLines do
-      lcd.drawText(bx, cy + 54 + (i - 1) * 17, descLines[i], pal.muted + SMLSIZE)
+      lcd.drawText(x0 + 12, descY + (i - 1) * 16, descLines[i], pal.muted + SMLSIZE)
+    end
+  end
+
+  -- Schema Aresti vectoriel dans le panneau droit de la carte figure
+  if diagW > 0 and widget.aresti then
+    local diagX = x0 + w - 12 - diagW
+    local diagY = cy + 5
+    local diagH = (ny - diagY) - 4
+    if diagH >= 56 then
+      widget.aresti.draw(curM.wav, diagX, diagY, diagW, diagH, pal)
     end
   end
 
   -- Bandeau "Suivante" en bas de la carte figure (h = 24)
-  local ny = cy + ch - 24
   lcd.drawFilledRectangle(x0 + 7, ny, w - 14, 23, pal.cardAlt)
   lcd.drawLine(x0 + 7, ny, x0 + w - 8, ny, SOLID, pal.border)
   local nextPrefix = (widget.maneuverIdx < totalM)
@@ -966,6 +1000,7 @@ end
 -- ============================================================================
 local function create(zone, opts)
   local scheds = loadSchedules()
+  local aresti = loadAresti()
   local defaultProg = (opts and opts.Prog) or 4
   if scheds and (defaultProg < 1 or defaultProg > #scheds) then
     defaultProg = 1
@@ -975,6 +1010,7 @@ local function create(zone, opts)
     zone            = zone,
     options         = opts or {},
     schedules       = scheds,
+    aresti          = aresti,
     pal             = makePalette(),
     progIdx         = defaultProg,
     maneuverIdx     = 1,

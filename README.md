@@ -24,6 +24,7 @@ Il réunit sur un même écran lisible en plein soleil :
 2. Copiez le contenu du dossier `SD_CARD/` directement à la racine de la carte SD :
    - `SD_CARD/WIDGETS/F3A/main.lua` → `/WIDGETS/F3A/main.lua`
    - `SD_CARD/WIDGETS/F3A/schedules.lua` → `/WIDGETS/F3A/schedules.lua`
+   - `SD_CARD/WIDGETS/F3A/aresti.lua` → `/WIDGETS/F3A/aresti.lua` *(dessin Aresti vectoriel des 73 figures)*
    - `SD_CARD/SOUNDS/fr/f3a/*.wav` → `/SOUNDS/fr/f3a/*.wav` *(optionnel : sans ces fichiers, le widget fonctionne quand même en annonçant le numéro de figure avec la voix intégrée d'EdgeTX)*
 
 > **Annonces vocales françaises (.wav 32 kHz 16-bit mono) :**

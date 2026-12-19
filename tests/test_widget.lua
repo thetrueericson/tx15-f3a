@@ -21,6 +21,7 @@ BOLD    = 16
 CENTER  = 32
 RIGHT   = 64
 SOLID   = 1
+DOTTED  = 2
 
 EVT_TOUCH_FIRST       = 101
 EVT_TOUCH_TAP         = 102
@@ -72,7 +73,7 @@ lcd = {
     sim.drawOps = sim.drawOps + 1
   end,
   drawLine = function(x1, y1, x2, y2, pat, col)
-    assert(pat == SOLID, "drawLine pattern must be SOLID")
+    assert(pat == SOLID or pat == DOTTED, "drawLine pattern must be SOLID or DOTTED")
     sim.drawOps = sim.drawOps + 1
   end,
   drawText = function(x, y, txt, flags)
