@@ -557,8 +557,7 @@ end
 local function drawButton(x, y, w, h, label, bg, border, textColor)
   lcd.drawFilledRectangle(x, y, w, h, bg)
   lcd.drawRectangle(x, y, w, h, border, 1)
-  local boldF = BOLD or 0
-  lcd.drawText(x + math.floor(w / 2), y + math.floor((h - 16) / 2), label, textColor + SMLSIZE + boldF + CENTER)
+  lcd.drawText(x + math.floor(w / 2), y + math.floor((h - 15) / 2), label, textColor + SMLSIZE + CENTER)
 end
 
 local function hitTest(x, y, rx, ry, rw, rh)
@@ -596,14 +595,14 @@ local function handleFullScreenInput(widget, event, touchState)
       local fw = LCD_W or 480
       local fh = LCD_H or 320
 
-      -- Bandeau haut (y=0..34) : badge programme (x=4..122)
-      if hitTest(tx, ty, 4, 2, 120, 32) then
+      -- Bandeau haut (y=0..36) : badge programme (x=50..164)
+      if hitTest(tx, ty, 50, 2, 114, 32) then
         cycleSchedule(widget, 1)
         return
       end
 
-      -- Bandeau haut : bouton SON / MUET (x=298..350)
-      if hitTest(tx, ty, 296, 2, 54, 32) then
+      -- Bandeau haut : bouton SON / MUET (x=336..386)
+      if hitTest(tx, ty, 334, 2, 54, 32) then
         widget.muted = not widget.muted
         if not widget.muted then
           beep(1200, 60)
@@ -611,8 +610,8 @@ local function handleFullScreenInput(widget, event, touchState)
         return
       end
 
-      -- Carte figure centrale (y=38..162) : tap = Repeter l'annonce
-      if hitTest(tx, ty, 6, 38, fw - 12, 124) then
+      -- Carte figure centrale (y=40..162) : tap = Repeter l'annonce
+      if hitTest(tx, ty, 6, 40, fw - 12, 122) then
         announceManeuver(widget)
         return
       end
@@ -652,7 +651,7 @@ end
 
 -- ============================================================================
 -- Rendu 1 : Plein ecran (480x320) ou Grande Zone (>= 400x220)
--- Polices calibrees pour l'IPS 480x320 de la TX15 (zero chevauchement)
+-- Note EdgeTX : ne JAMAIS additionner SMLSIZE + BOLD (enum de fontes -> MIDSIZE)
 -- ============================================================================
 local function drawFullView(widget, x0, y0, w, h, interactive)
   local pal = widget.pal
@@ -669,120 +668,126 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
   lcd.drawFilledRectangle(x0, y0, w, h, pal.bg)
 
   -- --------------------------------------------------------------------------
-  -- 1. BANDEAU SUPERIEUR (h = 34, tout en SMLSIZE + compteur en normal BOLD)
+  -- 1. BANDEAU SUPERIEUR (h = 36, degage a gauche pour le logo EdgeTX 48px)
   -- --------------------------------------------------------------------------
-  local hdrH = 34
+  local hdrH = 36
   lcd.drawFilledRectangle(x0, y0, w, hdrH, pal.header)
   lcd.drawLine(x0, y0 + hdrH, x0 + w - 1, y0 + hdrH, SOLID, widget.armed and pal.red or pal.border)
 
-  -- Badge programme actif (x=4..122)
-  drawCard(x0 + 4, y0 + 4, 118, 26, pal.accentDark, pal.accent)
-  lcd.drawText(x0 + 63, y0 + 9, truncateText(sched.short, 110, SMLSIZE), pal.white + SMLSIZE + boldF + CENTER)
+  local lx = (x0 == 0 and y0 == 0) and 50 or (x0 + 4)
 
-  -- Badge Armement moteur SE (x=126..208)
+  -- Badge programme actif
+  drawCard(lx, y0 + 5, 114, 26, pal.accentDark, pal.accent)
+  lcd.drawText(lx + 57, y0 + 10, truncateText(sched.short, 106, SMLSIZE), pal.white + SMLSIZE + CENTER)
+
+  -- Badge Armement moteur SE
+  local armX = lx + 118
   local armBg = widget.armed and pal.redDark or pal.greenDark
   local armBd = widget.armed and pal.red or pal.green
   local armLbl = widget.armed and "SE ARME" or "SE SAFE"
-  drawCard(x0 + 126, y0 + 4, 82, 26, armBg, armBd)
-  lcd.drawText(x0 + 167, y0 + 9, armLbl, pal.white + SMLSIZE + boldF + CENTER)
+  drawCard(armX, y0 + 5, 82, 26, armBg, armBd)
+  lcd.drawText(armX + 41, y0 + 10, armLbl, pal.white + SMLSIZE + CENTER)
 
-  -- Phase de vol active (x=212..294)
-  drawCard(x0 + 212, y0 + 4, 82, 26, pal.card, pal.border)
-  lcd.drawText(x0 + 253, y0 + 9, truncateText(widget.fmName, 74, SMLSIZE), pal.amber + SMLSIZE + boldF + CENTER)
+  -- Phase de vol active
+  local fmX = armX + 86
+  drawCard(fmX, y0 + 5, 78, 26, pal.card, pal.border)
+  lcd.drawText(fmX + 39, y0 + 10, truncateText(widget.fmName, 70, SMLSIZE), pal.amber + SMLSIZE + CENTER)
 
-  -- Indicateur Audio ON / MUET (x=298..348)
+  -- Indicateur Audio ON / MUET
+  local audX = fmX + 82
   local audBg = widget.muted and pal.redDark or pal.card
   local audBd = widget.muted and pal.red or pal.border
   local audTx = widget.muted and pal.red or pal.green
-  drawCard(x0 + 298, y0 + 4, 50, 26, audBg, audBd)
-  lcd.drawText(x0 + 323, y0 + 9, widget.muted and "MUET" or "SON", audTx + SMLSIZE + boldF + CENTER)
+  drawCard(audX, y0 + 5, 50, 26, audBg, audBd)
+  lcd.drawText(audX + 25, y0 + 10, widget.muted and "MUET" or "SON", audTx + SMLSIZE + CENTER)
 
-  -- Compteur progression (ex: 04/17) aligne sur le bandeau en SMLSIZE BOLD
-  lcd.drawText(x0 + w - 6, y0 + 9, string.format("%02d/%02d", curM.n, totalM), pal.white + SMLSIZE + boldF + RIGHT)
+  -- Compteur progression (ex: 04/17) en police normale BOLD, bien degage a droite
+  lcd.drawText(x0 + w - 8, y0 + 8, string.format("%02d/%02d", curM.n, totalM), pal.white + boldF + RIGHT)
 
   -- --------------------------------------------------------------------------
   -- 2. CARTE PRINCIPALE ANNONCEUR DE FIGURE (hauteur adaptative)
   -- --------------------------------------------------------------------------
   local hasButtons = interactive and (h >= 300)
-  local bottomReserve = hasButtons and 52 or 6
-  local cy = y0 + hdrH + 4
+  local hasProgBar = (not hasButtons) and (h >= 270)
+  local bottomReserve = hasButtons and 54 or (hasProgBar and 22 or 6)
+  local cy = y0 + hdrH + 5
   local availH = (y0 + h - bottomReserve) - cy
-  local ch = math.min(124, math.max(96, math.floor(availH * 0.56)))
+  local ch = hasButtons and 122 or math.min(138, math.max(98, math.floor(availH * 0.54)))
   drawCard(x0 + 6, cy, w - 12, ch, pal.card, pal.border)
 
-  -- Badge numero de figure a gauche (52x56, MIDSIZE + SMLSIZE bien espaces)
+  -- Badge numero de figure a gauche (54x60 : 04 en MIDSIZE BOLD, K=x en SMLSIZE)
   local numBg = (curM.k >= 5) and pal.amberDark or pal.accentDark
   local numBd = (curM.k >= 5) and pal.amber or pal.accent
-  drawCard(x0 + 12, cy + 8, 52, 56, numBg, numBd)
-  lcd.drawText(x0 + 38, cy + 10, string.format("%02d", curM.n), pal.white + MIDSIZE + boldF + CENTER)
-  lcd.drawText(x0 + 38, cy + 44, "K=" .. tostring(curM.k), pal.amber + SMLSIZE + boldF + CENTER)
+  drawCard(x0 + 12, cy + 8, 54, 60, numBg, numBd)
+  lcd.drawText(x0 + 39, cy + 10, string.format("%02d", curM.n), pal.white + MIDSIZE + boldF + CENTER)
+  lcd.drawText(x0 + 39, cy + 46, "K=" .. tostring(curM.k), pal.amber + SMLSIZE + CENTER)
 
   -- Ligne meta : Position (CENTRE / BOUT), Sortie (Ventre / Dos), Total K
-  local bx = x0 + 72
+  local bx = x0 + 74
   local posColor = (curM.pos == "CENTRE") and pal.accent or pal.muted
-  lcd.drawText(bx, cy + 6, curM.pos, posColor + SMLSIZE + boldF)
+  lcd.drawText(bx, cy + 7, curM.pos, posColor + SMLSIZE)
 
   local isDos = (curM.exit == "Dos")
   local exitBg = isDos and pal.amberDark or pal.cardAlt
   local exitBd = isDos and pal.amber or pal.border
   local exitTx = isDos and pal.amber or pal.green
-  drawCard(bx + 62, cy + 5, 92, 18, exitBg, exitBd)
-  lcd.drawText(bx + 108, cy + 6, "Sortie: " .. curM.exit, exitTx + SMLSIZE + CENTER)
+  drawCard(bx + 62, cy + 5, 96, 19, exitBg, exitBd)
+  lcd.drawText(bx + 110, cy + 7, "Sortie: " .. curM.exit, exitTx + SMLSIZE + CENTER)
 
-  lcd.drawText(x0 + w - 12, cy + 6, "Tot K=" .. tostring(sched.totalK), pal.dim + SMLSIZE + RIGHT)
+  lcd.drawText(x0 + w - 12, cy + 7, "Tot K=" .. tostring(sched.totalK), pal.dim + SMLSIZE + RIGHT)
 
-  -- Nom de la figure en police normale BOLD (lisible, jamais trop grande)
-  local titleMaxW = w - 86
+  -- Nom de la figure en police normale BOLD (tres lisible, zero chevauchement)
+  local titleMaxW = w - 88
   local titleLines = wrapText(curM.name, titleMaxW, boldF, 2)
-  lcd.drawText(bx, cy + 26, titleLines[1] or "", pal.white + boldF)
+  lcd.drawText(bx, cy + 28, titleLines[1] or "", pal.white + boldF)
   if #titleLines >= 2 then
-    lcd.drawText(bx, cy + 46, titleLines[2], pal.white + boldF)
-    if ch >= 112 then
-      lcd.drawText(bx, cy + 68, truncateText(curM.desc, titleMaxW, SMLSIZE), pal.muted + SMLSIZE)
+    lcd.drawText(bx, cy + 49, titleLines[2], pal.white + boldF)
+    if ch >= 116 then
+      lcd.drawText(bx, cy + 72, truncateText(curM.desc, titleMaxW, SMLSIZE), pal.muted + SMLSIZE)
     end
   else
-    local descMaxLines = (ch >= 112) and 2 or 1
+    local descMaxLines = (ch >= 116) and 2 or 1
     local descLines = wrapText(curM.desc, titleMaxW, SMLSIZE, descMaxLines)
     for i = 1, #descLines do
-      lcd.drawText(bx, cy + 50 + (i - 1) * 16, descLines[i], pal.muted + SMLSIZE)
+      lcd.drawText(bx, cy + 54 + (i - 1) * 17, descLines[i], pal.muted + SMLSIZE)
     end
   end
 
-  -- Bandeau "Suivante" en bas de la carte figure (h = 22)
-  local ny = cy + ch - 22
-  lcd.drawFilledRectangle(x0 + 7, ny, w - 14, 21, pal.cardAlt)
+  -- Bandeau "Suivante" en bas de la carte figure (h = 24)
+  local ny = cy + ch - 24
+  lcd.drawFilledRectangle(x0 + 7, ny, w - 14, 23, pal.cardAlt)
   lcd.drawLine(x0 + 7, ny, x0 + w - 8, ny, SOLID, pal.border)
   local nextPrefix = (widget.maneuverIdx < totalM)
     and string.format("SUIV. %02d (K%d): ", nextM.n, nextM.k)
     or "FIN -> RETOUR 01: "
-  lcd.drawText(x0 + 12, ny + 3, truncateText(nextPrefix .. nextM.name, w - 24, SMLSIZE), pal.accent + SMLSIZE)
+  lcd.drawText(x0 + 12, ny + 4, truncateText(nextPrefix .. nextM.name, w - 24, SMLSIZE), pal.accent + SMLSIZE)
 
   -- --------------------------------------------------------------------------
-  -- 3. TELEMETRIE & CHRONO (3 cartes proportionnelles a w, hauteur adaptative)
+  -- 3. TELEMETRIE & CHRONO (3 cartes proportionnelles, remplissage harmonieux)
   -- --------------------------------------------------------------------------
-  local ty = cy + ch + 5
+  local ty = cy + ch + 6
   local maxTh = (y0 + h - bottomReserve) - ty
-  local th = math.min(92, maxTh)
+  local th = math.min(112, maxTh)
   local innerW = w - 24
   local c1w = math.floor(innerW * 0.33)
   local c2w = math.floor(innerW * 0.39)
   local c3w = innerW - c1w - c2w
 
-  -- CARTE 1 : CHRONO VOL (police MIDSIZE bien proportionnee, zero debordement)
+  -- CARTE 1 : CHRONO VOL
   local c1x = x0 + 6
   local tColor = getTimerColor(widget.t1, sched.targetSec, pal)
   local tBorder = (tColor == pal.red) and pal.red or pal.border
   drawCard(c1x, ty, c1w, th, pal.card, tBorder)
   local t1Name = (widget.t1 and widget.t1.name and widget.t1.name ~= "") and widget.t1.name or "CHRONO VOL"
-  lcd.drawText(c1x + 6, ty + 4, truncateText(t1Name, c1w - 12, SMLSIZE), pal.muted + SMLSIZE)
-  local tmrY = ty + math.floor((th - 26) / 2)
+  lcd.drawText(c1x + 6, ty + 5, truncateText(t1Name, c1w - 12, SMLSIZE), pal.muted + SMLSIZE)
+  local tmrY = ty + math.floor((th - 28) / 2)
   lcd.drawText(c1x + math.floor(c1w / 2), tmrY, formatTime(widget.t1 and widget.t1.value), tColor + MIDSIZE + boldF + CENTER)
   if th >= 74 then
     if widget.t2 and ((widget.t2.value or 0) ~= 0 or (widget.t2.start or 0) > 0) then
       local t2Label = (widget.t2.name and widget.t2.name ~= "") and widget.t2.name or "T2"
-      lcd.drawText(c1x + 6, ty + th - 18, truncateText(t2Label .. ": " .. formatTime(widget.t2.value), c1w - 12, SMLSIZE), pal.dim + SMLSIZE)
+      lcd.drawText(c1x + 6, ty + th - 19, truncateText(t2Label .. ": " .. formatTime(widget.t2.value), c1w - 12, SMLSIZE), pal.dim + SMLSIZE)
     else
-      lcd.drawText(c1x + 6, ty + th - 18, "Limite : 08:00", pal.dim + SMLSIZE)
+      lcd.drawText(c1x + 6, ty + th - 19, "Limite : 08:00", pal.dim + SMLSIZE)
     end
   end
 
@@ -792,24 +797,25 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
   local battBorder = (battColor == pal.red) and pal.red or pal.border
   drawCard(c2x, ty, c2w, th, pal.card, battBorder)
   local cellTag = (widget.cells and widget.cells > 0) and (tostring(widget.cells) .. "S") or "PACK"
-  lcd.drawText(c2x + 6, ty + 4, "BATT " .. cellTag, pal.muted + SMLSIZE)
+  lcd.drawText(c2x + 6, ty + 5, "BATT " .. cellTag, pal.muted + SMLSIZE)
   if widget.minCellV then
-    lcd.drawText(c2x + c2w - 6, ty + 4, string.format("Min %.2f", widget.minCellV), pal.dim + SMLSIZE + RIGHT)
+    lcd.drawText(c2x + c2w - 6, ty + 5, string.format("Min %.2f", widget.minCellV), pal.dim + SMLSIZE + RIGHT)
   end
 
+  local valY = ty + math.floor(th * 0.28)
   if widget.packV then
-    lcd.drawText(c2x + 6, ty + 23, string.format("%.1fV", widget.packV), battColor + boldF)
-    lcd.drawText(c2x + c2w - 6, ty + 25, string.format("%.2fV/c", widget.cellV or 0), pal.white + SMLSIZE + boldF + RIGHT)
+    lcd.drawText(c2x + 6, valY, string.format("%.1fV", widget.packV), battColor + boldF)
+    lcd.drawText(c2x + c2w - 6, valY + 3, string.format("%.2fV/c", widget.cellV or 0), pal.white + SMLSIZE + RIGHT)
   else
-    lcd.drawText(c2x + math.floor(c2w / 2), ty + 23, "--.- V", pal.dim + boldF + CENTER)
+    lcd.drawText(c2x + math.floor(c2w / 2), valY, "--.- V", pal.dim + boldF + CENTER)
   end
 
   -- Jauge batterie visuelle
   local gx = c2x + 6
-  local gy = ty + th - 32
+  local gy = ty + th - 36
   local gw = c2w - 12
-  local gh = 12
-  if gy > ty + 42 then
+  local gh = 13
+  if gy > valY + 18 then
     lcd.drawFilledRectangle(gx, gy, gw, gh, pal.cardAlt)
     lcd.drawRectangle(gx, gy, gw, gh, pal.border, 1)
     local pct = getBatteryPercent(widget.cellV)
@@ -819,13 +825,13 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
         lcd.drawFilledRectangle(gx + 1, gy + 1, fillW, gh - 2, battColor)
       end
     end
-    lcd.drawText(c2x + 6, ty + th - 17, widget.packV and (tostring(pct) .. "%") or "Aucun capteur", pal.dim + SMLSIZE)
+    lcd.drawText(c2x + 6, ty + th - 19, widget.packV and (tostring(pct) .. "%") or "Aucun capteur", pal.dim + SMLSIZE)
   end
 
   -- CARTE 3 : RECEPTION (RxBt) & LIAISON
   local c3x = c2x + c2w + 6
   drawCard(c3x, ty, c3w, th, pal.card, pal.border)
-  lcd.drawText(c3x + 6, ty + 4, "RECEPTION", pal.muted + SMLSIZE)
+  lcd.drawText(c3x + 6, ty + 5, "RECEPTION", pal.muted + SMLSIZE)
 
   local rxColor = pal.muted
   local rxText = "--.-V"
@@ -839,17 +845,17 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
       rxColor = pal.red
     end
   end
-  local r1y = ty + 24
-  lcd.drawText(c3x + 6, r1y, "RxBt", pal.dim + SMLSIZE)
-  lcd.drawText(c3x + c3w - 6, r1y, rxText, rxColor + SMLSIZE + boldF + RIGHT)
+  local r1y = ty + math.floor(th * 0.28)
+  lcd.drawText(c3x + 6, r1y + 2, "RxBt", pal.dim + SMLSIZE)
+  lcd.drawText(c3x + c3w - 6, r1y, rxText, rxColor + boldF + RIGHT)
 
-  local midY = ty + math.floor(th * 0.56)
+  local midY = ty + math.floor(th * 0.57)
   lcd.drawLine(c3x + 6, midY, c3x + c3w - 6, midY, SOLID, pal.border)
 
   local lkColor = widget.linkOk and pal.green or (widget.linkWarn and pal.amber or pal.muted)
-  local r2y = midY + 6
-  lcd.drawText(c3x + 6, r2y, widget.linkLabel, pal.dim + SMLSIZE)
-  lcd.drawText(c3x + c3w - 6, r2y, widget.linkText, lkColor + SMLSIZE + boldF + RIGHT)
+  local r2y = midY + math.floor((th - (midY - ty) - 18) / 2)
+  lcd.drawText(c3x + 6, r2y + 2, widget.linkLabel, pal.dim + SMLSIZE)
+  lcd.drawText(c3x + c3w - 6, r2y, widget.linkText, lkColor + boldF + RIGHT)
 
   -- --------------------------------------------------------------------------
   -- 4. BARRE INFERIEURE : BOUTONS TACTILES (plein ecran) ou BARRE PROGRESSION
@@ -861,8 +867,8 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
     drawButton(x0 + 198, by, 122, 46, "SUIV >>",  pal.greenDark, pal.green,     pal.white)
     drawButton(x0 + 326, by, 74,  46, "PROG",     pal.btn,       pal.btnBorder, pal.amber)
     drawButton(x0 + 406, by, 68,  46, "RAZ",      pal.redDark,   pal.red,       pal.white)
-  elseif (y0 + h) - (ty + th) >= 16 then
-    local py = ty + th + 4
+  elseif hasProgBar then
+    local py = y0 + h - 16
     local barX = x0 + 6
     local barW = w - 12
     local segGap = 2
@@ -876,7 +882,7 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
       elseif i == widget.maneuverIdx then
         col = pal.accent
       end
-      lcd.drawFilledRectangle(sx, py, segW, 8, col)
+      lcd.drawFilledRectangle(sx, py, segW, 10, col)
     end
   end
 end
@@ -897,16 +903,16 @@ local function drawMediumView(widget, x0, y0, w, h)
 
   -- En-tete compact (programme + armement SE + compteur)
   lcd.drawFilledRectangle(x0 + 1, y0 + 1, w - 2, 24, pal.header)
-  lcd.drawText(x0 + 6, y0 + 4, sched.short, pal.accent + SMLSIZE + boldF)
+  lcd.drawText(x0 + 6, y0 + 4, sched.short, pal.accent + SMLSIZE)
   local armCol = widget.armed and pal.red or pal.green
-  lcd.drawText(x0 + math.floor(w / 2), y0 + 4, widget.armed and "ARME" or "SAFE", armCol + SMLSIZE + boldF + CENTER)
-  lcd.drawText(x0 + w - 6, y0 + 4, string.format("%02d/%02d K%d", curM.n, totalM, curM.k), pal.amber + SMLSIZE + boldF + RIGHT)
+  lcd.drawText(x0 + math.floor(w / 2), y0 + 4, widget.armed and "ARME" or "SAFE", armCol + SMLSIZE + CENTER)
+  lcd.drawText(x0 + w - 6, y0 + 4, string.format("%02d/%02d K%d", curM.n, totalM, curM.k), pal.amber + SMLSIZE + RIGHT)
 
   -- Figure courante
   local lines = wrapText(curM.name, w - 12, SMLSIZE, 2)
-  lcd.drawText(x0 + 6, y0 + 30, lines[1] or "", pal.white + SMLSIZE + boldF)
+  lcd.drawText(x0 + 6, y0 + 30, lines[1] or "", pal.white + SMLSIZE)
   if lines[2] then
-    lcd.drawText(x0 + 6, y0 + 48, lines[2], pal.white + SMLSIZE + boldF)
+    lcd.drawText(x0 + 6, y0 + 48, lines[2], pal.white + SMLSIZE)
   end
   if h >= 145 then
     lcd.drawText(x0 + 6, y0 + 68, truncateText("Sortie " .. curM.exit .. " | " .. curM.pos, w - 12, SMLSIZE), pal.muted + SMLSIZE)
@@ -918,11 +924,11 @@ local function drawMediumView(widget, x0, y0, w, h)
   lcd.drawLine(x0 + 1, ly, x0 + w - 2, ly, SOLID, pal.border)
 
   local tColor = getTimerColor(widget.t1, sched.targetSec, pal)
-  lcd.drawText(x0 + 6, ly + 6, formatTime(widget.t1 and widget.t1.value), tColor + SMLSIZE + boldF)
+  lcd.drawText(x0 + 6, ly + 6, formatTime(widget.t1 and widget.t1.value), tColor + SMLSIZE)
 
   local bColor = getBatteryColor(widget.cellV, pal)
   local bTxt = widget.packV and string.format("%.1fV (%.2f)", widget.packV, widget.cellV or 0) or "--.-V"
-  lcd.drawText(x0 + math.floor(w / 2) + 8, ly + 6, bTxt, bColor + SMLSIZE + boldF + CENTER)
+  lcd.drawText(x0 + math.floor(w / 2) + 8, ly + 6, bTxt, bColor + SMLSIZE + CENTER)
 
   if w >= 300 and widget.rxV then
     lcd.drawText(x0 + w - 6, ly + 6, string.format("Rx %.1fV", widget.rxV), pal.green + SMLSIZE + RIGHT)
@@ -934,7 +940,6 @@ end
 -- ============================================================================
 local function drawCompactView(widget, x0, y0, w, h)
   local pal = widget.pal
-  local boldF = BOLD or 0
   local sched = getActiveSchedule(widget)
   if not sched then return end
   local curM = sched.maneuvers[widget.maneuverIdx]
@@ -942,16 +947,16 @@ local function drawCompactView(widget, x0, y0, w, h)
   lcd.drawFilledRectangle(x0, y0, w, h, pal.bg)
   lcd.drawRectangle(x0, y0, w, h, pal.border, 1)
 
-  lcd.drawText(x0 + 4, y0 + 3, string.format("%s #%02d", sched.short, curM.n), pal.accent + SMLSIZE + boldF)
-  lcd.drawText(x0 + w - 4, y0 + 3, widget.armed and "ARME" or "SAFE", (widget.armed and pal.red or pal.green) + SMLSIZE + boldF + RIGHT)
+  lcd.drawText(x0 + 4, y0 + 3, string.format("%s #%02d", sched.short, curM.n), pal.accent + SMLSIZE)
+  lcd.drawText(x0 + w - 4, y0 + 3, widget.armed and "ARME" or "SAFE", (widget.armed and pal.red or pal.green) + SMLSIZE + RIGHT)
   lcd.drawText(x0 + 4, y0 + 20, truncateText(curM.name, w - 8, SMLSIZE), pal.white + SMLSIZE)
 
   if h >= 58 then
     local tColor = getTimerColor(widget.t1, sched.targetSec, pal)
-    lcd.drawText(x0 + 4, y0 + h - 20, formatTime(widget.t1 and widget.t1.value), tColor + SMLSIZE + boldF)
+    lcd.drawText(x0 + 4, y0 + h - 20, formatTime(widget.t1 and widget.t1.value), tColor + SMLSIZE)
     if widget.packV then
       local bColor = getBatteryColor(widget.cellV, pal)
-      lcd.drawText(x0 + w - 4, y0 + h - 20, string.format("%.1fV", widget.packV), bColor + SMLSIZE + boldF + RIGHT)
+      lcd.drawText(x0 + w - 4, y0 + h - 20, string.format("%.1fV", widget.packV), bColor + SMLSIZE + RIGHT)
     end
   end
 end
