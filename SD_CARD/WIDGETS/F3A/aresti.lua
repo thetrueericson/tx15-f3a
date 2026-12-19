@@ -192,13 +192,13 @@ end
 local function mkTrombone(invIn, invOut, r1, r2, topMark)
   local ops = {}
   addLine(ops, 8, 82, 26, 82, invIn)
-  addLine(ops, 26, 82, 64, 24, invIn)
-  addArc(ops, 76, 30, 14, 225, 45, false)
-  addLine(ops, 86, 40, 56, 82, false)
+  addLine(ops, 26, 82, 64, 26, invIn)
+  addArc(ops, 74, 34, 14, 225, 405, false)
+  addLine(ops, 84, 44, 56, 82, false)
   addLine(ops, 56, 82, 16, 82, invOut)
-  if r1 then addRoll(ops, 45, 53, r1) end
-  if r2 then addRoll(ops, 71, 61, r2) end
-  if topMark then addRoll(ops, 80, 18, topMark) end
+  if r1 then addRoll(ops, 45, 54, r1) end
+  if r2 then addRoll(ops, 70, 63, r2) end
+  if topMark then addRoll(ops, 80, 20, topMark) end
   addStartEnd(ops, 8, 82, 16, 82)
   return ops
 end

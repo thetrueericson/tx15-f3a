@@ -612,14 +612,15 @@ local function handleFullScreenInput(widget, event, touchState)
       local fw = LCD_W or 480
       local fh = LCD_H or 320
 
-      -- Bandeau haut (y=0..36) : badge programme (x=50..164)
-      if hitTest(tx, ty, 50, 2, 114, 32) then
+      -- Bandeau haut (y=0..36) : en plein ecran interactif, lx=6 (pas de logo EdgeTX)
+      -- Badge programme (x=6..126)
+      if hitTest(tx, ty, 6, 2, 120, 32) then
         cycleSchedule(widget, 1)
         return
       end
 
-      -- Bandeau haut : bouton SON / MUET (x=336..386)
-      if hitTest(tx, ty, 334, 2, 54, 32) then
+      -- Bandeau haut : bouton SON / MUET (x=296..354)
+      if hitTest(tx, ty, 294, 2, 60, 32) then
         widget.muted = not widget.muted
         if not widget.muted then
           beep(1200, 60)
@@ -627,8 +628,8 @@ local function handleFullScreenInput(widget, event, touchState)
         return
       end
 
-      -- Carte figure centrale (y=40..162) : tap = Repeter l'annonce
-      if hitTest(tx, ty, 6, 40, fw - 12, 122) then
+      -- Carte figure centrale (y=40..174) : tap = Repeter l'annonce
+      if hitTest(tx, ty, 6, 40, fw - 12, 134) then
         announceManeuver(widget)
         return
       end
@@ -691,7 +692,7 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
   lcd.drawFilledRectangle(x0, y0, w, hdrH, pal.header)
   lcd.drawLine(x0, y0 + hdrH, x0 + w - 1, y0 + hdrH, SOLID, widget.armed and pal.red or pal.border)
 
-  local lx = (x0 == 0 and y0 == 0) and 50 or (x0 + 4)
+  local lx = ((not interactive) and x0 == 0 and y0 == 0) and 50 or (x0 + 6)
 
   -- Badge programme actif
   drawCard(lx, y0 + 5, 114, 26, pal.accentDark, pal.accent)
@@ -722,59 +723,65 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
   lcd.drawText(x0 + w - 8, y0 + 8, string.format("%02d/%02d", curM.n, totalM), pal.white + boldF + RIGHT)
 
   -- --------------------------------------------------------------------------
-  -- 2. CARTE PRINCIPALE ANNONCEUR DE FIGURE (hauteur adaptative)
+  -- 2. CARTE PRINCIPALE ANNONCEUR DE FIGURE (hauteur genereuse pour descriptif complet)
   -- --------------------------------------------------------------------------
   local hasButtons = interactive and (h >= 300)
   local hasProgBar = (not hasButtons) and (h >= 270)
-  local bottomReserve = hasButtons and 54 or (hasProgBar and 22 or 6)
-  local cy = y0 + hdrH + 5
+  local bottomReserve = hasButtons and 52 or (hasProgBar and 22 or 6)
+  local cy = y0 + hdrH + 4
   local availH = (y0 + h - bottomReserve) - cy
-  local ch = hasButtons and 122 or math.min(138, math.max(98, math.floor(availH * 0.54)))
+  local ch = hasButtons and 134 or math.min(144, math.max(106, math.floor(availH * 0.56)))
   drawCard(x0 + 6, cy, w - 12, ch, pal.card, pal.border)
 
-  -- Badge numero de figure a gauche (52x58 : 04 en MIDSIZE BOLD, K=x en SMLSIZE)
-  local diagW = (w >= 400) and math.min(136, math.floor(w * 0.29)) or 0
+  -- Badge numero de figure a gauche (50x54 : 04 en MIDSIZE BOLD, K=x en SMLSIZE)
+  local diagW = (w >= 400) and math.min(130, math.floor(w * 0.27)) or 0
   local leftMaxX = (diagW > 0) and (x0 + w - 18 - diagW) or (x0 + w - 12)
 
   local numBg = (curM.k >= 5) and pal.amberDark or pal.accentDark
   local numBd = (curM.k >= 5) and pal.amber or pal.accent
-  drawCard(x0 + 12, cy + 7, 52, 58, numBg, numBd)
-  lcd.drawText(x0 + 38, cy + 9, string.format("%02d", curM.n), pal.white + MIDSIZE + boldF + CENTER)
-  lcd.drawText(x0 + 38, cy + 45, "K=" .. tostring(curM.k), pal.amber + SMLSIZE + CENTER)
+  drawCard(x0 + 12, cy + 6, 50, 54, numBg, numBd)
+  lcd.drawText(x0 + 37, cy + 7, string.format("%02d", curM.n), pal.white + MIDSIZE + boldF + CENTER)
+  lcd.drawText(x0 + 37, cy + 42, "K=" .. tostring(curM.k), pal.amber + SMLSIZE + CENTER)
 
   -- Ligne meta : Position (CENTRE / BOUT), Sortie (Ventre / Dos), Total K
-  local bx = x0 + 70
+  local bx = x0 + 68
   local posColor = (curM.pos == "CENTRE") and pal.accent or pal.muted
-  lcd.drawText(bx, cy + 7, curM.pos, posColor + SMLSIZE)
+  lcd.drawText(bx, cy + 6, curM.pos, posColor + SMLSIZE)
 
   local isDos = (curM.exit == "Dos")
   local exitBg = isDos and pal.amberDark or pal.cardAlt
   local exitBd = isDos and pal.amber or pal.border
   local exitTx = isDos and pal.amber or pal.green
-  drawCard(bx + 58, cy + 5, 92, 19, exitBg, exitBd)
-  lcd.drawText(bx + 104, cy + 7, "Sortie: " .. curM.exit, exitTx + SMLSIZE + CENTER)
+  drawCard(bx + 56, cy + 4, 92, 18, exitBg, exitBd)
+  lcd.drawText(bx + 102, cy + 6, "Sortie: " .. curM.exit, exitTx + SMLSIZE + CENTER)
 
-  if (leftMaxX - (bx + 154)) >= 48 then
-    lcd.drawText(leftMaxX, cy + 7, "K=" .. tostring(sched.totalK), pal.dim + SMLSIZE + RIGHT)
+  if (leftMaxX - (bx + 152)) >= 44 then
+    lcd.drawText(leftMaxX, cy + 6, "K=" .. tostring(sched.totalK), pal.dim + SMLSIZE + RIGHT)
   end
 
-  -- Nom de la figure en police normale BOLD (zone gauche, 2 lignes max)
+  -- Nom de la figure : BOLD si tient sur 2 lignes, sinon normal (0) pour ne jamais tronquer
   local titleMaxW = leftMaxX - bx
-  local titleLines = wrapText(curM.name, titleMaxW, boldF, 2)
-  lcd.drawText(bx, cy + 27, titleLines[1] or "", pal.white + boldF)
+  local titleFont = boldF
+  local titleLines = wrapText(curM.name, titleMaxW, titleFont, 2)
+  if #titleLines >= 2 and string.sub(titleLines[2], -3) == "..." then
+    titleFont = 0
+    titleLines = wrapText(curM.name, titleMaxW, titleFont, 2)
+  end
+  lcd.drawText(bx, cy + 24, titleLines[1] or "", pal.white + titleFont)
   if #titleLines >= 2 then
-    lcd.drawText(bx, cy + 47, titleLines[2], pal.white + boldF)
+    lcd.drawText(bx, cy + 43, titleLines[2], pal.white + titleFont)
   end
 
-  -- Description detaillee sous le badge numero (toute la largeur gauche)
-  local descY = cy + 70
+  -- Description detaillee complete sous le badge (jusqu'a 3 lignes SMLSIZE sans troncature)
+  local descY = cy + 64
   local descMaxW = leftMaxX - (x0 + 12)
-  local ny = cy + ch - 24
-  if descY + 16 <= ny then
-    local maxDescLines = (descY + 34 <= ny) and 2 or 1
+  local ny = cy + ch - 23
+  local descAvail = ny - descY
+  if descAvail >= 15 then
+    local maxDescLines = math.min(3, math.floor(descAvail / 15))
     local descLines = wrapText(curM.desc, descMaxW, SMLSIZE, maxDescLines)
     for i = 1, #descLines do
-      lcd.drawText(x0 + 12, descY + (i - 1) * 16, descLines[i], pal.muted + SMLSIZE)
+      lcd.drawText(x0 + 12, descY + (i - 1) * 15, descLines[i], pal.muted + SMLSIZE)
     end
   end
 
@@ -788,8 +795,8 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
     end
   end
 
-  -- Bandeau "Suivante" en bas de la carte figure (h = 24)
-  lcd.drawFilledRectangle(x0 + 7, ny, w - 14, 23, pal.cardAlt)
+  -- Bandeau "Suivante" en bas de la carte figure (h = 23)
+  lcd.drawFilledRectangle(x0 + 7, ny, w - 14, 22, pal.cardAlt)
   lcd.drawLine(x0 + 7, ny, x0 + w - 8, ny, SOLID, pal.border)
   local nextPrefix = (widget.maneuverIdx < totalM)
     and string.format("SUIV. %02d (K%d): ", nextM.n, nextM.k)
@@ -799,9 +806,9 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
   -- --------------------------------------------------------------------------
   -- 3. TELEMETRIE & CHRONO (3 cartes proportionnelles, remplissage harmonieux)
   -- --------------------------------------------------------------------------
-  local ty = cy + ch + 6
+  local ty = cy + ch + 5
   local maxTh = (y0 + h - bottomReserve) - ty
-  local th = math.min(112, maxTh)
+  local th = math.min(106, maxTh)
   local innerW = w - 24
   local c1w = math.floor(innerW * 0.33)
   local c2w = math.floor(innerW * 0.39)
