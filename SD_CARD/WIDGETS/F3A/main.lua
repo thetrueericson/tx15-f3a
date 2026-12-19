@@ -451,12 +451,14 @@ local function measureText(text, flags)
       return tw
     end
   end
-  -- Repli d'estimation si lcd.sizeText indisponible
-  local charW = 8
+  -- Repli d'estimation calibre sur les fontes EdgeTX 480x320
+  local charW = 10
   if flags == (SMLSIZE or 0) then
-    charW = 6
+    charW = 7
   elseif flags == (MIDSIZE or 0) then
-    charW = 11
+    charW = 14
+  elseif flags == (DBLSIZE or 0) then
+    charW = 22
   end
   return #text * charW
 end
@@ -556,7 +558,7 @@ local function drawButton(x, y, w, h, label, bg, border, textColor)
   lcd.drawFilledRectangle(x, y, w, h, bg)
   lcd.drawRectangle(x, y, w, h, border, 1)
   local boldF = BOLD or 0
-  lcd.drawText(x + math.floor(w / 2), y + math.floor((h - 18) / 2), label, textColor + boldF + CENTER)
+  lcd.drawText(x + math.floor(w / 2), y + math.floor((h - 16) / 2), label, textColor + SMLSIZE + boldF + CENTER)
 end
 
 local function hitTest(x, y, rx, ry, rw, rh)
@@ -591,15 +593,17 @@ local function handleFullScreenInput(widget, event, touchState)
     if event == EVT_TOUCH_TAP then
       local tx = touchState.x or -1
       local ty = touchState.y or -1
+      local fw = LCD_W or 480
+      local fh = LCD_H or 320
 
-      -- Bandeau haut : badge programme (x=6..158, y=4..38)
-      if hitTest(tx, ty, 6, 4, 152, 34) then
+      -- Bandeau haut (y=0..34) : badge programme (x=4..122)
+      if hitTest(tx, ty, 4, 2, 120, 32) then
         cycleSchedule(widget, 1)
         return
       end
 
-      -- Bandeau haut : bouton SON / MUET (x=352..402, y=4..38)
-      if hitTest(tx, ty, 352, 4, 50, 34) then
+      -- Bandeau haut : bouton SON / MUET (x=298..350)
+      if hitTest(tx, ty, 296, 2, 54, 32) then
         widget.muted = not widget.muted
         if not widget.muted then
           beep(1200, 60)
@@ -607,23 +611,24 @@ local function handleFullScreenInput(widget, event, touchState)
         return
       end
 
-      -- Carte figure centrale : tap = Repeter l'annonce
-      if hitTest(tx, ty, 6, 46, 468, 118) then
+      -- Carte figure centrale (y=38..162) : tap = Repeter l'annonce
+      if hitTest(tx, ty, 6, 38, fw - 12, 124) then
         announceManeuver(widget)
         return
       end
 
-      -- Barre de boutons inferieure (y=264..314, hauteur 50px)
-      if ty >= 262 and ty <= 316 then
-        if hitTest(tx, ty, 6, 264, 88, 50) then
+      -- Barre de boutons inferieure (y=fh-50..fh-4, hauteur 46px)
+      local by = fh - 50
+      if ty >= by - 2 and ty <= fh then
+        if hitTest(tx, ty, 6, by, 88, 46) then
           stepPrev(widget)
-        elseif hitTest(tx, ty, 100, 264, 92, 50) then
+        elseif hitTest(tx, ty, 100, by, 92, 46) then
           announceManeuver(widget)
-        elseif hitTest(tx, ty, 198, 264, 122, 50) then
+        elseif hitTest(tx, ty, 198, by, 122, 46) then
           stepNext(widget)
-        elseif hitTest(tx, ty, 326, 264, 74, 50) then
+        elseif hitTest(tx, ty, 326, by, 74, 46) then
           cycleSchedule(widget, 1)
-        elseif hitTest(tx, ty, 406, 264, 68, 50) then
+        elseif hitTest(tx, ty, 406, by, 68, 46) then
           resetSequence(widget)
         end
       end
@@ -646,7 +651,8 @@ local function handleFullScreenInput(widget, event, touchState)
 end
 
 -- ============================================================================
--- Rendu 1 : Plein ecran (480x320) ou Grande Zone (>= 420x240)
+-- Rendu 1 : Plein ecran (480x320) ou Grande Zone (>= 400x220)
+-- Polices calibrees pour l'IPS 480x320 de la TX15 (zero chevauchement)
 -- ============================================================================
 local function drawFullView(widget, x0, y0, w, h, interactive)
   local pal = widget.pal
@@ -663,113 +669,121 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
   lcd.drawFilledRectangle(x0, y0, w, h, pal.bg)
 
   -- --------------------------------------------------------------------------
-  -- 1. BANDEAU SUPERIEUR (h = 42)
+  -- 1. BANDEAU SUPERIEUR (h = 34, tout en SMLSIZE + compteur en normal BOLD)
   -- --------------------------------------------------------------------------
-  lcd.drawFilledRectangle(x0, y0, w, 42, pal.header)
-  lcd.drawLine(x0, y0 + 42, x0 + w - 1, y0 + 42, SOLID, widget.armed and pal.red or pal.border)
+  local hdrH = 34
+  lcd.drawFilledRectangle(x0, y0, w, hdrH, pal.header)
+  lcd.drawLine(x0, y0 + hdrH, x0 + w - 1, y0 + hdrH, SOLID, widget.armed and pal.red or pal.border)
 
-  -- Badge programme actif (x=6..158)
-  drawCard(x0 + 6, y0 + 5, 152, 32, pal.accentDark, pal.accent)
-  lcd.drawText(x0 + 82, y0 + 11, truncateText(sched.short, 140, 0), pal.white + boldF + CENTER)
+  -- Badge programme actif (x=4..122)
+  drawCard(x0 + 4, y0 + 4, 118, 26, pal.accentDark, pal.accent)
+  lcd.drawText(x0 + 63, y0 + 9, truncateText(sched.short, 110, SMLSIZE), pal.white + SMLSIZE + boldF + CENTER)
 
-  -- Badge Armement moteur SE (x=164..254)
+  -- Badge Armement moteur SE (x=126..208)
   local armBg = widget.armed and pal.redDark or pal.greenDark
   local armBd = widget.armed and pal.red or pal.green
-  local armTx = pal.white
   local armLbl = widget.armed and "SE ARME" or "SE SAFE"
-  drawCard(x0 + 164, y0 + 5, 90, 32, armBg, armBd)
-  lcd.drawText(x0 + 209, y0 + 11, armLbl, armTx + SMLSIZE + boldF + CENTER)
+  drawCard(x0 + 126, y0 + 4, 82, 26, armBg, armBd)
+  lcd.drawText(x0 + 167, y0 + 9, armLbl, pal.white + SMLSIZE + boldF + CENTER)
 
-  -- Phase de vol active (x=260..346)
-  drawCard(x0 + 260, y0 + 5, 86, 32, pal.card, pal.border)
-  lcd.drawText(x0 + 303, y0 + 11, truncateText(widget.fmName, 76, SMLSIZE), pal.amber + SMLSIZE + boldF + CENTER)
+  -- Phase de vol active (x=212..294)
+  drawCard(x0 + 212, y0 + 4, 82, 26, pal.card, pal.border)
+  lcd.drawText(x0 + 253, y0 + 9, truncateText(widget.fmName, 74, SMLSIZE), pal.amber + SMLSIZE + boldF + CENTER)
 
-  -- Indicateur Audio ON / MUET (x=352..402)
+  -- Indicateur Audio ON / MUET (x=298..348)
   local audBg = widget.muted and pal.redDark or pal.card
   local audBd = widget.muted and pal.red or pal.border
   local audTx = widget.muted and pal.red or pal.green
-  drawCard(x0 + 352, y0 + 5, 50, 32, audBg, audBd)
-  lcd.drawText(x0 + 377, y0 + 12, widget.muted and "MUET" or "SON", audTx + SMLSIZE + boldF + CENTER)
+  drawCard(x0 + 298, y0 + 4, 50, 26, audBg, audBd)
+  lcd.drawText(x0 + 323, y0 + 9, widget.muted and "MUET" or "SON", audTx + SMLSIZE + boldF + CENTER)
 
-  -- Compteur progression (ex: 04/17)
-  lcd.drawText(x0 + w - 8, y0 + 7, string.format("%02d/%02d", curM.n, totalM), pal.white + MIDSIZE + boldF + RIGHT)
+  -- Compteur progression (ex: 04/17) aligne sur le bandeau en SMLSIZE BOLD
+  lcd.drawText(x0 + w - 6, y0 + 9, string.format("%02d/%02d", curM.n, totalM), pal.white + SMLSIZE + boldF + RIGHT)
 
   -- --------------------------------------------------------------------------
-  -- 2. CARTE PRINCIPALE ANNONCEUR DE FIGURE (y = 46..164, h = 118)
+  -- 2. CARTE PRINCIPALE ANNONCEUR DE FIGURE (hauteur adaptative)
   -- --------------------------------------------------------------------------
-  local cy = y0 + 46
-  local ch = 118
+  local hasButtons = interactive and (h >= 300)
+  local bottomReserve = hasButtons and 52 or 6
+  local cy = y0 + hdrH + 4
+  local availH = (y0 + h - bottomReserve) - cy
+  local ch = math.min(124, math.max(96, math.floor(availH * 0.56)))
   drawCard(x0 + 6, cy, w - 12, ch, pal.card, pal.border)
 
-  -- Badge numero de figure a gauche
+  -- Badge numero de figure a gauche (52x56, MIDSIZE + SMLSIZE bien espaces)
   local numBg = (curM.k >= 5) and pal.amberDark or pal.accentDark
   local numBd = (curM.k >= 5) and pal.amber or pal.accent
-  drawCard(x0 + 14, cy + 8, 62, 62, numBg, numBd)
-  lcd.drawText(x0 + 45, cy + 12, string.format("%02d", curM.n), pal.white + DBLSIZE + boldF + CENTER)
-  lcd.drawText(x0 + 45, cy + 50, "K = " .. tostring(curM.k), pal.amber + SMLSIZE + boldF + CENTER)
+  drawCard(x0 + 12, cy + 8, 52, 56, numBg, numBd)
+  lcd.drawText(x0 + 38, cy + 10, string.format("%02d", curM.n), pal.white + MIDSIZE + boldF + CENTER)
+  lcd.drawText(x0 + 38, cy + 44, "K=" .. tostring(curM.k), pal.amber + SMLSIZE + boldF + CENTER)
 
-  -- Badges Position (CENTRE / BOUT) et Sortie (Ventre / Dos)
-  local bx = x0 + 86
+  -- Ligne meta : Position (CENTRE / BOUT), Sortie (Ventre / Dos), Total K
+  local bx = x0 + 72
   local posColor = (curM.pos == "CENTRE") and pal.accent or pal.muted
-  lcd.drawText(bx, cy + 8, curM.pos, posColor + SMLSIZE + boldF)
+  lcd.drawText(bx, cy + 6, curM.pos, posColor + SMLSIZE + boldF)
 
   local isDos = (curM.exit == "Dos")
   local exitBg = isDos and pal.amberDark or pal.cardAlt
   local exitBd = isDos and pal.amber or pal.border
   local exitTx = isDos and pal.amber or pal.green
-  drawCard(bx + 68, cy + 6, 86, 18, exitBg, exitBd)
-  lcd.drawText(bx + 111, cy + 7, "Sortie: " .. curM.exit, exitTx + SMLSIZE + CENTER)
+  drawCard(bx + 62, cy + 5, 92, 18, exitBg, exitBd)
+  lcd.drawText(bx + 108, cy + 6, "Sortie: " .. curM.exit, exitTx + SMLSIZE + CENTER)
 
-  -- Total K du programme en haut a droite de la carte
-  lcd.drawText(x0 + w - 14, cy + 8, "Total K=" .. tostring(sched.totalK), pal.dim + SMLSIZE + RIGHT)
+  lcd.drawText(x0 + w - 12, cy + 6, "Tot K=" .. tostring(sched.totalK), pal.dim + SMLSIZE + RIGHT)
 
-  -- Nom de la figure (word-wrap 2 lignes max, bien lisible)
-  local titleMaxW = w - 104
-  local titleLines = wrapText(curM.name, titleMaxW, MIDSIZE, 2)
-  if #titleLines == 1 then
-    lcd.drawText(bx, cy + 28, titleLines[1], pal.white + MIDSIZE + boldF)
-    -- Details en dessous
-    local descLines = wrapText(curM.desc, titleMaxW, SMLSIZE, 2)
-    for i = 1, #descLines do
-      lcd.drawText(bx, cy + 56 + (i - 1) * 15, descLines[i], pal.muted + SMLSIZE)
+  -- Nom de la figure en police normale BOLD (lisible, jamais trop grande)
+  local titleMaxW = w - 86
+  local titleLines = wrapText(curM.name, titleMaxW, boldF, 2)
+  lcd.drawText(bx, cy + 26, titleLines[1] or "", pal.white + boldF)
+  if #titleLines >= 2 then
+    lcd.drawText(bx, cy + 46, titleLines[2], pal.white + boldF)
+    if ch >= 112 then
+      lcd.drawText(bx, cy + 68, truncateText(curM.desc, titleMaxW, SMLSIZE), pal.muted + SMLSIZE)
     end
   else
-    lcd.drawText(bx, cy + 26, titleLines[1], pal.white + boldF)
-    lcd.drawText(bx, cy + 46, titleLines[2], pal.white + boldF)
-    lcd.drawText(bx, cy + 68, truncateText(curM.desc, titleMaxW, SMLSIZE), pal.muted + SMLSIZE)
+    local descMaxLines = (ch >= 112) and 2 or 1
+    local descLines = wrapText(curM.desc, titleMaxW, SMLSIZE, descMaxLines)
+    for i = 1, #descLines do
+      lcd.drawText(bx, cy + 50 + (i - 1) * 16, descLines[i], pal.muted + SMLSIZE)
+    end
   end
 
-  -- Bandeau "Suivante" en bas de la carte figure
-  local ny = cy + ch - 24
-  lcd.drawFilledRectangle(x0 + 7, ny, w - 14, 23, pal.cardAlt)
+  -- Bandeau "Suivante" en bas de la carte figure (h = 22)
+  local ny = cy + ch - 22
+  lcd.drawFilledRectangle(x0 + 7, ny, w - 14, 21, pal.cardAlt)
   lcd.drawLine(x0 + 7, ny, x0 + w - 8, ny, SOLID, pal.border)
   local nextPrefix = (widget.maneuverIdx < totalM)
     and string.format("SUIV. %02d (K%d): ", nextM.n, nextM.k)
     or "FIN -> RETOUR 01: "
-  lcd.drawText(x0 + 14, ny + 4, truncateText(nextPrefix .. nextM.name, w - 28, SMLSIZE), pal.accent + SMLSIZE)
+  lcd.drawText(x0 + 12, ny + 3, truncateText(nextPrefix .. nextM.name, w - 24, SMLSIZE), pal.accent + SMLSIZE)
 
   -- --------------------------------------------------------------------------
-  -- 3. TELEMETRIE & CHRONO (y = 170..256, h = 86)
+  -- 3. TELEMETRIE & CHRONO (3 cartes proportionnelles a w, hauteur adaptative)
   -- --------------------------------------------------------------------------
-  local ty = y0 + 170
-  local th = 86
-  local c1w = 152
-  local c2w = 176
-  local c3w = w - 24 - c1w - c2w -- 128 sur 480px
+  local ty = cy + ch + 5
+  local maxTh = (y0 + h - bottomReserve) - ty
+  local th = math.min(92, maxTh)
+  local innerW = w - 24
+  local c1w = math.floor(innerW * 0.33)
+  local c2w = math.floor(innerW * 0.39)
+  local c3w = innerW - c1w - c2w
 
-  -- CARTE 1 : CHRONO VOL (Timer 1 + Timer 2)
+  -- CARTE 1 : CHRONO VOL (police MIDSIZE bien proportionnee, zero debordement)
   local c1x = x0 + 6
   local tColor = getTimerColor(widget.t1, sched.targetSec, pal)
   local tBorder = (tColor == pal.red) and pal.red or pal.border
   drawCard(c1x, ty, c1w, th, pal.card, tBorder)
   local t1Name = (widget.t1 and widget.t1.name and widget.t1.name ~= "") and widget.t1.name or "CHRONO VOL"
-  lcd.drawText(c1x + 8, ty + 5, truncateText(t1Name, c1w - 16, SMLSIZE), pal.muted + SMLSIZE)
-  lcd.drawText(c1x + math.floor(c1w / 2), ty + 22, formatTime(widget.t1 and widget.t1.value), tColor + DBLSIZE + boldF + CENTER)
-  if widget.t2 and ((widget.t2.value or 0) ~= 0 or (widget.t2.start or 0) > 0) then
-    local t2Label = (widget.t2.name and widget.t2.name ~= "") and widget.t2.name or "T2"
-    lcd.drawText(c1x + 8, ty + 66, t2Label .. ": " .. formatTime(widget.t2.value), pal.dim + SMLSIZE)
-  else
-    lcd.drawText(c1x + 8, ty + 66, "Limite F3A : 08:00", pal.dim + SMLSIZE)
+  lcd.drawText(c1x + 6, ty + 4, truncateText(t1Name, c1w - 12, SMLSIZE), pal.muted + SMLSIZE)
+  local tmrY = ty + math.floor((th - 26) / 2)
+  lcd.drawText(c1x + math.floor(c1w / 2), tmrY, formatTime(widget.t1 and widget.t1.value), tColor + MIDSIZE + boldF + CENTER)
+  if th >= 74 then
+    if widget.t2 and ((widget.t2.value or 0) ~= 0 or (widget.t2.start or 0) > 0) then
+      local t2Label = (widget.t2.name and widget.t2.name ~= "") and widget.t2.name or "T2"
+      lcd.drawText(c1x + 6, ty + th - 18, truncateText(t2Label .. ": " .. formatTime(widget.t2.value), c1w - 12, SMLSIZE), pal.dim + SMLSIZE)
+    else
+      lcd.drawText(c1x + 6, ty + th - 18, "Limite : 08:00", pal.dim + SMLSIZE)
+    end
   end
 
   -- CARTE 2 : BATTERIE PROPULSION
@@ -778,38 +792,40 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
   local battBorder = (battColor == pal.red) and pal.red or pal.border
   drawCard(c2x, ty, c2w, th, pal.card, battBorder)
   local cellTag = (widget.cells and widget.cells > 0) and (tostring(widget.cells) .. "S") or "PACK"
-  lcd.drawText(c2x + 8, ty + 5, "BATTERIE " .. cellTag, pal.muted + SMLSIZE)
+  lcd.drawText(c2x + 6, ty + 4, "BATT " .. cellTag, pal.muted + SMLSIZE)
   if widget.minCellV then
-    lcd.drawText(c2x + c2w - 8, ty + 5, string.format("Min %.2fV", widget.minCellV), pal.dim + SMLSIZE + RIGHT)
+    lcd.drawText(c2x + c2w - 6, ty + 4, string.format("Min %.2f", widget.minCellV), pal.dim + SMLSIZE + RIGHT)
   end
 
   if widget.packV then
-    lcd.drawText(c2x + 8, ty + 22, string.format("%.1fV", widget.packV), battColor + MIDSIZE + boldF)
-    lcd.drawText(c2x + c2w - 8, ty + 26, string.format("%.2fV/c", widget.cellV or 0), pal.white + boldF + RIGHT)
+    lcd.drawText(c2x + 6, ty + 23, string.format("%.1fV", widget.packV), battColor + boldF)
+    lcd.drawText(c2x + c2w - 6, ty + 25, string.format("%.2fV/c", widget.cellV or 0), pal.white + SMLSIZE + boldF + RIGHT)
   else
-    lcd.drawText(c2x + math.floor(c2w / 2), ty + 24, "--.- V", pal.dim + MIDSIZE + CENTER)
+    lcd.drawText(c2x + math.floor(c2w / 2), ty + 23, "--.- V", pal.dim + boldF + CENTER)
   end
 
   -- Jauge batterie visuelle
-  local gx = c2x + 8
-  local gy = ty + 56
-  local gw = c2w - 16
-  local gh = 14
-  lcd.drawFilledRectangle(gx, gy, gw, gh, pal.cardAlt)
-  lcd.drawRectangle(gx, gy, gw, gh, pal.border, 1)
-  local pct = getBatteryPercent(widget.cellV)
-  if pct > 0 then
-    local fillW = math.floor(((gw - 2) * pct) / 100)
-    if fillW > 0 then
-      lcd.drawFilledRectangle(gx + 1, gy + 1, fillW, gh - 2, battColor)
+  local gx = c2x + 6
+  local gy = ty + th - 32
+  local gw = c2w - 12
+  local gh = 12
+  if gy > ty + 42 then
+    lcd.drawFilledRectangle(gx, gy, gw, gh, pal.cardAlt)
+    lcd.drawRectangle(gx, gy, gw, gh, pal.border, 1)
+    local pct = getBatteryPercent(widget.cellV)
+    if pct > 0 then
+      local fillW = math.floor(((gw - 2) * pct) / 100)
+      if fillW > 0 then
+        lcd.drawFilledRectangle(gx + 1, gy + 1, fillW, gh - 2, battColor)
+      end
     end
+    lcd.drawText(c2x + 6, ty + th - 17, widget.packV and (tostring(pct) .. "%") or "Aucun capteur", pal.dim + SMLSIZE)
   end
-  lcd.drawText(c2x + 8, ty + 71, widget.packV and (tostring(pct) .. "%") or "Aucun capteur", pal.dim + SMLSIZE)
 
   -- CARTE 3 : RECEPTION (RxBt) & LIAISON
   local c3x = c2x + c2w + 6
   drawCard(c3x, ty, c3w, th, pal.card, pal.border)
-  lcd.drawText(c3x + 8, ty + 5, "RECEPTION", pal.muted + SMLSIZE)
+  lcd.drawText(c3x + 6, ty + 4, "RECEPTION", pal.muted + SMLSIZE)
 
   local rxColor = pal.muted
   local rxText = "--.-V"
@@ -823,28 +839,30 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
       rxColor = pal.red
     end
   end
-  lcd.drawText(c3x + 8, ty + 23, "RxBt", pal.dim + SMLSIZE)
-  lcd.drawText(c3x + c3w - 8, ty + 21, rxText, rxColor + boldF + RIGHT)
+  local r1y = ty + 24
+  lcd.drawText(c3x + 6, r1y, "RxBt", pal.dim + SMLSIZE)
+  lcd.drawText(c3x + c3w - 6, r1y, rxText, rxColor + SMLSIZE + boldF + RIGHT)
 
-  lcd.drawLine(c3x + 8, ty + 46, c3x + c3w - 8, ty + 46, SOLID, pal.border)
+  local midY = ty + math.floor(th * 0.56)
+  lcd.drawLine(c3x + 6, midY, c3x + c3w - 6, midY, SOLID, pal.border)
 
   local lkColor = widget.linkOk and pal.green or (widget.linkWarn and pal.amber or pal.muted)
-  lcd.drawText(c3x + 8, ty + 54, widget.linkLabel, pal.dim + SMLSIZE)
-  lcd.drawText(c3x + c3w - 8, ty + 52, widget.linkText, lkColor + boldF + RIGHT)
+  local r2y = midY + 6
+  lcd.drawText(c3x + 6, r2y, widget.linkLabel, pal.dim + SMLSIZE)
+  lcd.drawText(c3x + c3w - 6, r2y, widget.linkText, lkColor + SMLSIZE + boldF + RIGHT)
 
   -- --------------------------------------------------------------------------
   -- 4. BARRE INFERIEURE : BOUTONS TACTILES (plein ecran) ou BARRE PROGRESSION
   -- --------------------------------------------------------------------------
-  local by = y0 + 264
-  if interactive and h >= 310 then
-    drawButton(x0 + 6,   by, 88,  50, "<< PREC",  pal.btn,       pal.btnBorder, pal.white)
-    drawButton(x0 + 100, by, 92,  50, "REPETER",  pal.btn,       pal.accent,    pal.accent)
-    drawButton(x0 + 198, by, 122, 50, "SUIV >>",  pal.greenDark, pal.green,     pal.white)
-    drawButton(x0 + 326, by, 74,  50, "PROG",     pal.btn,       pal.btnBorder, pal.amber)
-    drawButton(x0 + 406, by, 68,  50, "RAZ",      pal.redDark,   pal.red,       pal.white)
-  elseif h >= 274 then
-    -- Barre de progression segmentee en mode tableau de bord plein ecran (sans tactile)
-    local py = y0 + h - 22
+  if hasButtons then
+    local by = y0 + h - 50
+    drawButton(x0 + 6,   by, 88,  46, "<< PREC",  pal.btn,       pal.btnBorder, pal.white)
+    drawButton(x0 + 100, by, 92,  46, "REPETER",  pal.btn,       pal.accent,    pal.accent)
+    drawButton(x0 + 198, by, 122, 46, "SUIV >>",  pal.greenDark, pal.green,     pal.white)
+    drawButton(x0 + 326, by, 74,  46, "PROG",     pal.btn,       pal.btnBorder, pal.amber)
+    drawButton(x0 + 406, by, 68,  46, "RAZ",      pal.redDark,   pal.red,       pal.white)
+  elseif (y0 + h) - (ty + th) >= 16 then
+    local py = ty + th + 4
     local barX = x0 + 6
     local barW = w - 12
     local segGap = 2
@@ -858,7 +876,7 @@ local function drawFullView(widget, x0, y0, w, h, interactive)
       elseif i == widget.maneuverIdx then
         col = pal.accent
       end
-      lcd.drawFilledRectangle(sx, py, segW, 12, col)
+      lcd.drawFilledRectangle(sx, py, segW, 8, col)
     end
   end
 end
@@ -885,22 +903,22 @@ local function drawMediumView(widget, x0, y0, w, h)
   lcd.drawText(x0 + w - 6, y0 + 4, string.format("%02d/%02d K%d", curM.n, totalM, curM.k), pal.amber + SMLSIZE + boldF + RIGHT)
 
   -- Figure courante
-  local lines = wrapText(curM.name, w - 12, 0, 2)
-  lcd.drawText(x0 + 6, y0 + 30, lines[1] or "", pal.white + boldF)
+  local lines = wrapText(curM.name, w - 12, SMLSIZE, 2)
+  lcd.drawText(x0 + 6, y0 + 30, lines[1] or "", pal.white + SMLSIZE + boldF)
   if lines[2] then
-    lcd.drawText(x0 + 6, y0 + 48, lines[2], pal.white + boldF)
+    lcd.drawText(x0 + 6, y0 + 48, lines[2], pal.white + SMLSIZE + boldF)
   end
   if h >= 145 then
     lcd.drawText(x0 + 6, y0 + 68, truncateText("Sortie " .. curM.exit .. " | " .. curM.pos, w - 12, SMLSIZE), pal.muted + SMLSIZE)
   end
 
   -- Ligne basse : Chrono | Batterie | RxBt
-  local ly = y0 + h - 30
-  lcd.drawFilledRectangle(x0 + 1, ly, w - 2, 29, pal.card)
+  local ly = y0 + h - 28
+  lcd.drawFilledRectangle(x0 + 1, ly, w - 2, 27, pal.card)
   lcd.drawLine(x0 + 1, ly, x0 + w - 2, ly, SOLID, pal.border)
 
   local tColor = getTimerColor(widget.t1, sched.targetSec, pal)
-  lcd.drawText(x0 + 6, ly + 6, formatTime(widget.t1 and widget.t1.value), tColor + boldF)
+  lcd.drawText(x0 + 6, ly + 6, formatTime(widget.t1 and widget.t1.value), tColor + SMLSIZE + boldF)
 
   local bColor = getBatteryColor(widget.cellV, pal)
   local bTxt = widget.packV and string.format("%.1fV (%.2f)", widget.packV, widget.cellV or 0) or "--.-V"
@@ -1022,7 +1040,7 @@ local function refresh(widget, event, touchState)
   if isFull then
     handleFullScreenInput(widget, event, touchState)
     drawFullView(widget, x0, y0, w, h, true)
-  elseif w >= 420 and h >= 240 then
+  elseif w >= 400 and h >= 220 then
     drawFullView(widget, x0, y0, w, h, false)
   elseif w >= 210 and h >= 110 then
     drawMediumView(widget, x0, y0, w, h)

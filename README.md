@@ -26,12 +26,9 @@ Il réunit sur un même écran lisible en plein soleil :
    - `SD_CARD/WIDGETS/F3A/schedules.lua` → `/WIDGETS/F3A/schedules.lua`
    - `SD_CARD/SOUNDS/fr/f3a/*.wav` → `/SOUNDS/fr/f3a/*.wav` *(optionnel : sans ces fichiers, le widget fonctionne quand même en annonçant le numéro de figure avec la voix intégrée d'EdgeTX)*
 
-> **Générer les voix françaises (.wav 32 kHz 16-bit mono) sur Windows :**
-> Exécutez dans PowerShell :
-> ```powershell
-> .\tools\generate_voices.ps1
-> ```
-> Tous les fichiers `.wav` (78 annonces en français) sont créés automatiquement dans `SD_CARD\SOUNDS\fr\f3a\`.
+> **Annonces vocales françaises (.wav 32 kHz 16-bit mono) :**
+> Les **78 fichiers `.wav`** en français sont déjà générés dans `SD_CARD\SOUNDS\fr\f3a\`.
+> Pour les regénérer après modification, double-cliquez simplement sur `tools\generer_voix.bat` *(ou exécutez `powershell -ExecutionPolicy Bypass -File .\tools\generate_voices.ps1`)*.
 
 ---
 
